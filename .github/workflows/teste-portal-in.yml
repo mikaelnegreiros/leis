@@ -1,0 +1,22 @@
+# Teste temporário: o Portal IN do INSS responde a um executor do GitHub? Só lê (HEAD/GET).
+name: teste-portal-in
+on:
+  push:
+    branches: [teste/portal-in]
+permissions: {}
+jobs:
+  alcance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Requisições ao portal
+        run: |
+          base=https://portalin.inss.gov.br
+          f='status=%{http_code} bytes=%{size_download} tempo=%{time_total}s ip=%{remote_ip}'
+          echo "executor: $(curl -s --max-time 20 https://ipinfo.io/country)"
+          for c in / /in /anexos; do echo "HEAD $c"; curl -sS -I --max-time 120 -w "$f\n" "$base$c" | grep -iE '^(HTTP|last-modified|content-length|status=)' || true; done
+          echo "GET /"; curl -sS --compressed --max-time 300 -o index.html -w "$f\n" "$base/" || true
+          main=$(grep -oE 'main[.-][A-Za-z0-9]+\.js' index.html | head -1)
+          echo "GET /$main"; curl -sS --compressed --max-time 900 -o main.js -w "$f\n" "$base/$main" || true
+          ls -l index.html main.js || true
+          grep -c 'Atualizada em' main.js || true
